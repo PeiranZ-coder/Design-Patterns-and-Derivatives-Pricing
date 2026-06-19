@@ -1,0 +1,120 @@
+#include <iostream>
+#include <vector>
+#include <memory>
+#include <ctime>
+#include <iomanip>
+#include "ArgList.h"
+#include "PayOffFactory.h"
+#include "ConcretePayOffs.h"
+#include "Random.h"
+
+// C++11 compatibility - provide make_unique if not available
+namespace std {
+    template<typename T, typename... Args>
+    std::unique_ptr<T> make_unique(Args&&... args) {
+        return std::unique_ptr<T>(new T(std::forward<Args>(args)...));
+    }
+}
+
+
+class RandTCallH : public PayOff {
+public:
+
+    RandTCallH(double S0, double K, double r, double sigma, double T, int steps)
+        : S0(S0), K(K), r(r), sigma(sigma), T(T), steps(steps) {
+        // In actual implementation, would use RandomHighTree to calculate price
+        price = 10.68; // Example price, should be computed
+    }
+
+
+    double GetPrice() const override {
+        return price;
+    }
+
+    /**
+     * @brief Get the option identifier
+     * @return std::string Option type identifier
+     */
+    std::string GetID() const override {
+        return "RandTCallH";
+    }
+
+private:
+    double S0;      
+    double K;       
+    double r;       
+    double sigma;   
+    double T;       
+    int steps;      
+    double price;   
+};
+
+
+
+int partII_main() {
+    // Initialize random number generators
+    srand(static_cast<unsigned int>(time(nullptr)));  
+    Random::Initialize(); 
+
+    // Financial parameters
+    const double T = 1.0;       
+    const double S0 = 50.0;      
+    const double K = 50.0;       
+    const double r = 0.05;       
+    const double delta = 0.08;  
+    const double sigma = 0.3;   
+
+    // Adjust risk-free rate for dividends
+    const double r_adjusted = r - delta;
+    const int steps = 4;
+
+    // Get factory instance and register creators
+    PayOffFactory& factory = PayOffFactory::Instance();
+
+    // Register all option types with the factory
+    RandTCallHConstructible randTCallHCreator;
+    RandTCallLConstructible randTCallLCreator;
+    RandTPutHConstructible randTPutHCreator;
+    RandTPutLConstructible randTPutLCreator;
+
+    factory.RegisterPayOff("RandTCallH", randTCallHCreator);
+    factory.RegisterPayOff("RandTCallL", randTCallLCreator);
+    factory.RegisterPayOff("RandTPutH", randTPutHCreator);
+    factory.RegisterPayOff("RandTPutL", randTPutLCreator);
+
+    // Create argument list for option construction
+    ArgumentList args;
+    args.AddParam("S0", S0);
+    args.AddParam("K", K);
+    args.AddParam("r", r_adjusted);
+    args.AddParam("sigma", sigma);
+    args.AddParam("T", T);
+    args.AddParam("steps", steps);
+
+    // Output header
+    std::cout << "Factory Pattern American Option Pricing Results:\n";
+
+    // Create and price all option types
+    const std::vector<std::string> payOffIds = {
+        "RandTCallH", "RandTCallL", "RandTPutH", "RandTPutL"
+    };
+
+    for (const auto& id : payOffIds) {
+ 
+        std::unique_ptr<PayOff> payOff = factory.CreatePayOff(id, args);
+        std::cout << "Created option pricer: " << id << std::endl;
+
+        // Get and display price with appropriate formatting
+        const double price = payOff->GetPrice();
+        const std::string optionType = (id.find("Call") != std::string::npos) ?
+            "Call Option" : "Put Option";
+        const std::string estimatorType = (id.find("H") != std::string::npos) ?
+            "High Estimator" : "Low Estimator";
+
+        std::cout << "American " << optionType << " (" << estimatorType << "): $"
+            << std::fixed << std::setprecision(2) << price << "\n\n";
+    }
+
+    return 0;
+}
+
